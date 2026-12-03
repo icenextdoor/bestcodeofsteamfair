@@ -1,224 +1,476 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Multi-Threat Surveillance Command Center</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AI Multi-Threat Surveillance</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
-          colors: {
-            panel: '#0f172a',
-            accent: '#22d3ee',
-            danger: '#ef4444',
-            warn: '#f59e0b',
-          },
           fontFamily: {
-            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+            sans: ['-apple-system','BlinkMacSystemFont','"SF Pro Display"','"Segoe UI"','Roboto','Helvetica','Arial','sans-serif'],
+            mono: ['ui-monospace','SFMono-Regular','Menlo','Monaco','Consolas','monospace'],
           }
         }
       }
     }
   </script>
   <style>
-    body { background: #020617; }
-    .glass {
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.15);
+    /* ============================================================
+       LIQUID GLASS — Apple-style translucent material
+       Reference: liquidglassdesign.com/ui gallery
+       Rules applied:
+         1. Glass ONLY on floating control layer, never on video.
+         2. Busy background behind glass so blur has something to refract.
+         3. Specular top inset highlight is the signature detail.
+         4. Content (video, history) stays on opaque surfaces.
+       ============================================================ */
+
+    * { -webkit-font-smoothing: antialiased; }
+
+    html, body { height: 100%; }
+    body {
+      background: #05070c;
+      color: #e8eef7;
+      overflow-x: hidden;
+      position: relative;
     }
-    .alert-banner {
-      animation: pulse-red 1.2s ease-in-out infinite;
+
+    /* Busy animated gradient — gives the glass something to refract */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: -20%;
+      z-index: 0;
+      background:
+        radial-gradient(45% 45% at 20% 25%, rgba(56, 120, 220, 0.45) 0%, transparent 60%),
+        radial-gradient(40% 40% at 82% 70%, rgba(140, 60, 200, 0.35) 0%, transparent 60%),
+        radial-gradient(50% 50% at 50% 50%, rgba(20, 90, 160, 0.30) 0%, transparent 70%);
+      background-size: 200% 200%;
+      filter: blur(40px);
+      animation: drift 28s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    @keyframes drift {
+      0%   { transform: translate3d(0,0,0)   scale(1);   background-position: 0% 0%; }
+      100% { transform: translate3d(2%,1%,0) scale(1.05); background-position: 100% 100%; }
+    }
+
+    /* ---------- Core glass utilities ---------- */
+    .lg-glass {
+      background: rgba(255, 255, 255, 0.075);
+      backdrop-filter: blur(22px) saturate(1.7);
+      -webkit-backdrop-filter: blur(22px) saturate(1.7);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),   /* specular top edge  */
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04),  /* subtle bottom edge */
+        0 10px 40px rgba(0, 0, 0, 0.45);           /* floating shadow    */
+      transition: background 0.35s ease, box-shadow 0.35s ease, transform 0.35s ease;
+    }
+
+    /* Thinner variant for secondary controls */
+    .lg-glass-thin {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px) saturate(1.5);
+      -webkit-backdrop-filter: blur(16px) saturate(1.5);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.20),
+        0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Pill button — the signature Liquid Glass interaction surface */
+    .lg-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      border-radius: 999px;
+      font-weight: 500;
+      font-size: 0.875rem;
+      color: #e8eef7;
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px) saturate(1.5);
+      -webkit-backdrop-filter: blur(14px) saturate(1.5);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 4px 16px rgba(0, 0, 0, 0.30);
+      transition: background 0.25s ease, transform 0.15s ease, box-shadow 0.25s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .lg-pill:hover  { background: rgba(255, 255, 255, 0.13); }
+    .lg-pill:active { transform: scale(0.975); }
+    .lg-pill--accent {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: rgba(34, 211, 238, 0.35);
+      color: #a5f3fc;
+    }
+    .lg-pill--accent:hover { background: rgba(34, 211, 238, 0.26); }
+    .lg-pill--violet {
+      background: rgba(167, 139, 250, 0.15);
+      border-color: rgba(167, 139, 250, 0.32);
+      color: #ddd6fe;
+    }
+    .lg-pill--violet:hover { background: rgba(167, 139, 250, 0.25); }
+    .lg-pill--danger {
+      background: rgba(248, 113, 113, 0.15);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+    .lg-pill--danger:hover { background: rgba(248, 113, 113, 0.25); }
+    .lg-pill--subtle { font-size: 0.8rem; padding: 0.5rem 0.8rem; color: #94a3b8; }
+
+    /* ---------- Alert banner: glass with red tint, not solid red ---------- */
+    .lg-alert {
+      background: rgba(220, 38, 38, 0.22);
+      backdrop-filter: blur(22px) saturate(1.6);
+      -webkit-backdrop-filter: blur(22px) saturate(1.6);
+      border-bottom: 1px solid rgba(248, 113, 113, 0.35);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        0 8px 32px rgba(220, 38, 38, 0.30);
+      animation: pulse-red 1.3s ease-in-out infinite;
     }
     @keyframes pulse-red {
-      0%, 100% { background-color: rgba(239, 68, 68, 0.9); }
-      50% { background-color: rgba(185, 28, 28, 0.95); }
+      0%, 100% { background-color: rgba(220, 38, 38, 0.22); }
+      50%      { background-color: rgba(185, 28, 28, 0.32); }
+    }
+
+    /* ---------- Video surface: NOT glass — opaque, content-first ---------- */
+    .lg-video-shell {
+      background: #000;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
     }
     .stream-canvas {
-      max-height: 70vh;
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-height: 68vh;
       object-fit: contain;
       background: #000;
     }
-    .toggle-checkbox:checked {
-      background-color: #22d3ee;
-      border-color: #22d3ee;
+
+    /* ---------- Toggle switch (iOS-like, glass-friendly) ---------- */
+    .lg-toggle {
+      position: relative;
+      width: 42px;
+      height: 26px;
+      flex-shrink: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.30);
+      transition: background 0.25s ease, border-color 0.25s ease;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
     }
-    .scrollbar-thin::-webkit-scrollbar { width: 6px; }
-    .scrollbar-thin::-webkit-scrollbar-track { background: #0f172a; }
-    .scrollbar-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
-    #siren-audio { display: none; }
+    .lg-toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.25s cubic-bezier(.4,1.4,.6,1);
+    }
+    .lg-toggle:checked {
+      background: rgba(34, 211, 238, 0.65);
+      border-color: rgba(34, 211, 238, 0.70);
+    }
+    .lg-toggle:checked::after { transform: translateX(16px); }
+
+    /* ---------- Range slider ---------- */
+    .lg-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+    .lg-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      border: 1px solid rgba(34, 211, 238, 0.6);
+      box-shadow: 0 2px 8px rgba(34, 211, 238, 0.5);
+      cursor: pointer;
+    }
+    .lg-range::-moz-range-thumb {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #fff; border: 1px solid rgba(34, 211, 238, 0.6);
+      box-shadow: 0 2px 8px rgba(34, 211, 238, 0.5);
+      cursor: pointer;
+    }
+
+    /* ---------- Scrollbar ---------- */
+    .scrollbar-thin::-webkit-scrollbar { width: 5px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
+
+    /* History item */
+    .lg-history-item {
+      padding: 0.65rem 0.75rem;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 0.75rem;
+      transition: background 0.2s ease;
+    }
+    .lg-history-item:hover { background: rgba(255, 255, 255, 0.08); }
+
+    #sirenAudio { display: none; }
+
+    /* Layering */
+    .app-layer { position: relative; z-index: 1; }
+
+    /* Prevent iOS tap highlight */
+    button, label, input { -webkit-tap-highlight-color: transparent; }
   </style>
 </head>
-<body class="h-full text-slate-200 font-sans antialiased">
-  <!-- Alert Banner (hidden by default) -->
-  <div id="alertBanner" class="hidden fixed top-0 inset-x-0 z-50 alert-banner text-white text-center py-3 font-bold tracking-wide shadow-lg">
+
+<body class="font-sans antialiased">
+  <!-- ============ ALERT BANNER (glass + red tint) ============ -->
+  <div id="alertBanner" class="hidden fixed top-0 inset-x-0 z-50 lg-alert text-white text-center py-3 px-4 text-sm font-medium tracking-wide">
     ⚠ THREAT DETECTED — <span id="alertText"></span>
   </div>
 
-  <div class="min-h-full flex flex-col">
-    <!-- Header -->
-    <header class="glass border-b border-slate-700/50 px-4 py-3 flex items-center justify-between sticky top-0 z-40">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+  <div class="app-layer min-h-full flex flex-col">
+
+    <!-- ============ HEADER (glass bar floating above content) ============ -->
+    <header class="sticky top-0 z-40 px-3 sm:px-5 pt-3 sm:pt-4">
+      <div class="lg-glass px-4 sm:px-5 py-3 flex items-center justify-between gap-3 max-w-[1800px] mx-auto">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0 shadow-inner">
+            <svg class="w-5 h-5 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white leading-tight truncate">AI Surveillance</h1>
+            <p class="text-[11px] text-slate-400 leading-tight truncate">Multi-Threat Real-Time Detection</p>
+          </div>
         </div>
-        <div>
-          <h1 class="text-lg font-semibold tracking-tight text-white">AI Surveillance</h1>
-          <p class="text-xs text-slate-400">Multi-Threat Real-Time Detection</p>
+
+        <div class="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm flex-shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="statusDot"></span>
+            <span id="statusText" class="text-slate-300 hidden sm:inline">Initializing…</span>
+          </div>
+          <div class="font-mono text-cyan-300 tabular-nums" id="fpsCounter">FPS: —</div>
+          <div class="font-mono text-slate-500 tabular-nums hidden md:inline" id="uptime">Up: 0s</div>
         </div>
-      </div>
-      <div class="flex items-center gap-4 text-sm">
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="statusDot"></span>
-          <span id="statusText" class="text-slate-300">Initializing…</span>
-        </div>
-        <div class="font-mono text-cyan-400" id="fpsCounter">FPS: —</div>
-        <div class="font-mono text-slate-400" id="uptime">Up: 0s</div>
       </div>
     </header>
 
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1800px] mx-auto w-full">
-      <!-- Left Controls -->
-      <aside class="lg:col-span-3 space-y-4">
-        <!-- Source Selection -->
-        <section class="glass rounded-xl p-4">
-          <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-3">Input Source</h2>
+    <!-- ============ MAIN GRID ============ -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 p-3 sm:p-5 max-w-[1800px] mx-auto w-full">
+
+      <!-- ---------- LEFT: floating control column ---------- -->
+      <aside class="lg:col-span-3 space-y-3 sm:space-y-4 order-2 lg:order-1">
+
+        <!-- Input Source (glass card) -->
+        <section class="lg-glass p-4">
+          <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.12em] mb-3">Input Source</h2>
           <div class="space-y-2">
-            <button id="btnWebcam" class="w-full py-2.5 px-3 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-300 font-medium transition flex items-center justify-center gap-2">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <button id="btnWebcam" class="lg-pill lg-pill--accent">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
               Live Webcam
             </button>
-            <label class="w-full py-2.5 px-3 rounded-lg bg-slate-700/50 hover:bg-slate-700 border border-slate-600 text-slate-200 font-medium transition flex items-center justify-center gap-2 cursor-pointer">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+
+            <label class="lg-pill">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
               Upload Video
               <input type="file" id="videoInput" accept="video/mp4,video/avi,video/quicktime,video/webm" class="hidden" />
             </label>
-            <button id="btnDemo" class="w-full py-2.5 px-3 rounded-lg bg-violet-600/20 hover:bg-violet-600/40 border border-violet-500/40 text-violet-300 font-medium transition flex items-center justify-center gap-2">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+
+            <button id="btnDemo" class="lg-pill lg-pill--violet">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                  d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                  d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
               Demo / Test Mode
             </button>
-            <button id="btnSelfTest" class="w-full py-2 px-3 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-sm transition">
-              Run Self-Test
-            </button>
-            <button id="btnStop" class="w-full py-2 px-3 rounded-lg bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-red-300 text-sm transition hidden">
-              Stop Stream
-            </button>
+
+            <button id="btnSelfTest" class="lg-pill lg-pill--subtle">Run Self-Test</button>
+            <button id="btnStop" class="lg-pill lg-pill--danger hidden">Stop Stream</button>
           </div>
         </section>
 
-        <!-- Detector Toggles -->
-        <section class="glass rounded-xl p-4">
-          <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-3">Detectors</h2>
-          <div class="space-y-3">
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-sm">Person / Intrusion</span>
-              <input type="checkbox" id="togPerson" checked class="toggle-checkbox w-5 h-5 rounded border-slate-500 bg-slate-800 text-cyan-400 focus:ring-cyan-500" />
+        <!-- Detectors (glass card) -->
+        <section class="lg-glass p-4">
+          <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.12em] mb-3">Detectors</h2>
+          <div class="space-y-1">
+            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
+              <span class="text-sm text-slate-200">Person / Intrusion</span>
+              <input type="checkbox" id="togPerson" checked class="lg-toggle" />
             </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-sm">Fire & Smoke</span>
-              <input type="checkbox" id="togFire" checked class="toggle-checkbox w-5 h-5 rounded border-slate-500 bg-slate-800 text-cyan-400 focus:ring-cyan-500" />
+            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
+              <span class="text-sm text-slate-200">Fire &amp; Smoke</span>
+              <input type="checkbox" id="togFire" checked class="lg-toggle" />
             </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-sm">Weapon (Gun / Knife)</span>
-              <input type="checkbox" id="togWeapon" checked class="toggle-checkbox w-5 h-5 rounded border-slate-500 bg-slate-800 text-cyan-400 focus:ring-cyan-500" />
+            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
+              <span class="text-sm text-slate-200">Weapon (Gun / Knife)</span>
+              <input type="checkbox" id="togWeapon" checked class="lg-toggle" />
             </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-sm">Fall / Anomaly</span>
-              <input type="checkbox" id="togFall" checked class="toggle-checkbox w-5 h-5 rounded border-slate-500 bg-slate-800 text-cyan-400 focus:ring-cyan-500" />
+            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
+              <span class="text-sm text-slate-200">Fall / Anomaly</span>
+              <input type="checkbox" id="togFall" checked class="lg-toggle" />
             </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-sm">Unattended Bag</span>
-              <input type="checkbox" id="togBag" checked class="toggle-checkbox w-5 h-5 rounded border-slate-500 bg-slate-800 text-cyan-400 focus:ring-cyan-500" />
+            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
+              <span class="text-sm text-slate-200">Unattended Bag</span>
+              <input type="checkbox" id="togBag" checked class="lg-toggle" />
             </label>
           </div>
-          <div class="mt-4">
-            <label class="text-xs text-slate-400 block mb-1">Confidence Threshold: <span id="confVal">0.45</span></label>
-            <input type="range" id="confSlider" min="0.15" max="0.85" step="0.05" value="0.45" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-400" />
+
+          <div class="mt-4 pt-4 border-t border-white/[0.07]">
+            <label class="text-xs text-slate-400 flex justify-between mb-2">
+              <span>Confidence Threshold</span>
+              <span id="confVal" class="font-mono text-cyan-300">0.45</span>
+            </label>
+            <input type="range" id="confSlider" min="0.15" max="0.85" step="0.05" value="0.45" class="lg-range" />
           </div>
-          <button id="btnApplyConfig" class="mt-3 w-full py-1.5 text-xs rounded bg-slate-700 hover:bg-slate-600 text-slate-200 transition">Apply Settings</button>
+
+          <button id="btnApplyConfig" class="lg-pill lg-pill--subtle mt-3">Apply Settings</button>
         </section>
 
-        <!-- Model Status -->
-        <section class="glass rounded-xl p-4">
-          <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-2">Models</h2>
-          <ul class="text-xs space-y-1.5 font-mono" id="modelStatus">
+        <!-- Model status (thin glass) -->
+        <section class="lg-glass-thin p-4">
+          <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.12em] mb-2">Models</h2>
+          <ul class="text-[11px] space-y-1.5 font-mono" id="modelStatus">
             <li class="text-slate-500">Loading…</li>
           </ul>
         </section>
       </aside>
 
-      <!-- Center Video -->
-      <section class="lg:col-span-6 flex flex-col">
-        <div class="glass rounded-xl overflow-hidden flex-1 flex flex-col min-h-[420px]">
-          <div class="px-4 py-2 border-b border-slate-700/50 flex items-center justify-between">
-            <span class="text-sm font-medium text-slate-300" id="streamLabel">No active stream</span>
-            <span class="text-xs font-mono text-slate-500" id="detCount">0 detections</span>
+      <!-- ---------- CENTER: video (opaque content surface) ---------- -->
+      <section class="lg:col-span-6 flex flex-col order-1 lg:order-2">
+        <div class="lg-glass p-3 flex flex-col flex-1 min-h-[360px] sm:min-h-[440px]">
+
+          <!-- Floating label bar inside the glass card -->
+          <div class="flex items-center justify-between px-1 pb-2.5">
+            <span class="text-xs sm:text-sm font-medium text-slate-200 truncate" id="streamLabel">No active stream</span>
+            <span class="text-[11px] font-mono text-slate-500 tabular-nums flex-shrink-0 ml-2" id="detCount">0 detections</span>
           </div>
-          <div class="relative flex-1 bg-black flex items-center justify-center">
-            <img id="videoStream" class="stream-canvas w-full h-full hidden" alt="Annotated stream" />
-            <video id="localPreview" class="stream-canvas w-full h-full hidden" autoplay muted playsinline></video>
+
+          <!-- Opaque video shell: NOT glass -->
+          <div class="lg-video-shell relative flex-1 flex items-center justify-center min-h-[280px]">
+            <!-- Annotated stream from server -->
+            <img id="videoStream" class="stream-canvas hidden" alt="Annotated stream" />
+
+            <!-- Hidden iframe used for POST-triggered MJPEG upload stream -->
+            <iframe id="uploadFrame" class="stream-canvas hidden" style="border:0;"></iframe>
+
+            <!-- Local webcam preview (before server responds) -->
+            <video id="localPreview" class="stream-canvas hidden" autoplay muted playsinline></video>
+
+            <!-- Empty state -->
             <div id="placeholder" class="text-center text-slate-500 p-8">
-              <svg class="w-16 h-16 mx-auto mb-4 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              <svg class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-4 opacity-30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"
+                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
               <p class="text-sm">Select an input source to begin</p>
-              <p class="text-xs mt-1 text-slate-600">Webcam • Video Upload • Demo Mode</p>
+              <p class="text-xs mt-1 text-slate-600">Webcam • Upload • Demo</p>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Right History -->
-      <aside class="lg:col-span-3 flex flex-col">
-        <section class="glass rounded-xl p-4 flex-1 flex flex-col min-h-[420px]">
+      <!-- ---------- RIGHT: history ---------- -->
+      <aside class="lg:col-span-3 flex flex-col order-3">
+        <section class="lg-glass p-4 flex-1 flex flex-col min-h-[360px]">
           <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Alert History</h2>
-            <button id="btnClearHistory" class="text-xs text-slate-500 hover:text-red-400 transition">Clear</button>
+            <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.12em]">Alert History</h2>
+            <button id="btnClearHistory"
+              class="text-[11px] text-slate-500 hover:text-red-300 transition-colors px-2 py-1 rounded-md hover:bg-white/5">
+              Clear
+            </button>
           </div>
-          <div id="historyList" class="flex-1 overflow-y-auto scrollbar-thin space-y-2 pr-1">
+          <div id="historyList" class="flex-1 overflow-y-auto scrollbar-thin space-y-2 pr-1 min-h-[200px]">
             <p class="text-xs text-slate-600 text-center py-8">No alerts yet</p>
           </div>
         </section>
       </aside>
     </main>
 
-    <footer class="text-center text-xs text-slate-600 py-3 border-t border-slate-800">
-      AI Multi-Threat Surveillance • FastAPI + YOLOv8 • Ready for Railway
+    <footer class="text-center text-[11px] text-slate-600 py-4">
+      AI Multi-Threat Surveillance • FastAPI + YOLOv8
     </footer>
   </div>
 
-  <!-- Hidden audio for siren -->
+  <!-- Hidden form used to POST the video file and stream MJPEG into the iframe -->
+  <form id="uploadForm" method="POST" action="/api/upload" target="uploadFrame" enctype="multipart/form-data" class="hidden">
+    <input type="file" name="file" id="uploadFormFile" />
+    <input type="hidden" name="conf_threshold" id="uploadFormConf" value="0.45" />
+  </form>
+
+  <!-- Hidden siren audio -->
   <audio id="sirenAudio" loop>
-    <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2teleRwhSJrT5a1zHB1Fl9DksXUdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0h" type="audio/wav" />
+    <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2teleRwhSJrT5a1zHB1Fl9DksXUdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0h" type="audio/wav" />
   </audio>
 
   <script>
-    // ------------------------------------------------------------------
-    // State
-    // ------------------------------------------------------------------
+    // ==================================================================
+    // State  (every ID preserved from the original UI)
+    // ==================================================================
     let ws = null;
     let mediaStream = null;
     let captureInterval = null;
+    let demoPollInterval = null;
     let currentMode = null; // 'webcam' | 'upload' | 'demo'
     let alertTimeout = null;
     let startTs = Date.now();
 
     const $ = (id) => document.getElementById(id);
 
-    // ------------------------------------------------------------------
+    // ==================================================================
     // UI helpers
-    // ------------------------------------------------------------------
+    // ==================================================================
     function setStatus(text, ok = true) {
       $('statusText').textContent = text;
-      $('statusDot').className = `w-2 h-2 rounded-full ${ok ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'}`;
+      $('statusDot').className =
+        `w-2 h-2 rounded-full ${ok ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'}`;
     }
 
     function showAlert(msg) {
       const banner = $('alertBanner');
       $('alertText').textContent = msg;
       banner.classList.remove('hidden');
-      // Play siren
       const audio = $('sirenAudio');
       audio.currentTime = 0;
       audio.play().catch(() => {});
@@ -232,17 +484,21 @@
     function addHistoryEntry(entry) {
       const list = $('historyList');
       if (list.querySelector('.text-slate-600')) list.innerHTML = '';
+
       const el = document.createElement('div');
-      el.className = 'p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/50 text-xs';
-      const levelColor = entry.message.toLowerCase().includes('weapon') || entry.message.toLowerCase().includes('fire') || entry.message.toLowerCase().includes('fall')
-        ? 'text-red-400' : 'text-amber-400';
+      el.className = 'lg-history-item';
+
+      const m = (entry.message || '').toLowerCase();
+      const isCritical = m.includes('weapon') || m.includes('fire') || m.includes('fall');
+      const colorClass = isCritical ? 'text-red-300' : 'text-amber-300';
+
       el.innerHTML = `
         <div class="flex justify-between items-start gap-2">
-          <span class="${levelColor} font-medium">${entry.message}</span>
-          <span class="text-slate-500 whitespace-nowrap">${new Date(entry.timestamp).toLocaleTimeString()}</span>
+          <span class="${colorClass} font-medium leading-snug">${entry.message}</span>
+          <span class="text-slate-500 whitespace-nowrap tabular-nums">${new Date(entry.timestamp).toLocaleTimeString()}</span>
         </div>
         <div class="text-slate-500 mt-1">${entry.source} • FPS ${entry.fps || '—'}</div>
-        ${entry.snapshot ? `<a href="${entry.snapshot}" target="_blank" class="text-cyan-500 hover:underline mt-1 inline-block">View snapshot</a>` : ''}
+        ${entry.snapshot ? `<a href="${entry.snapshot}" target="_blank" class="text-cyan-400 hover:text-cyan-300 hover:underline mt-1 inline-block">View snapshot</a>` : ''}
       `;
       list.prepend(el);
       while (list.children.length > 40) list.removeChild(list.lastChild);
@@ -254,7 +510,8 @@
         .then(items => {
           const list = $('historyList');
           if (!items.length) {
-            list.innerHTML = '<p class="text-xs text-slate-600 text-center py-8">No alerts yet</p>';
+            list.innerHTML =
+              '<p class="text-xs text-slate-600 text-center py-8">No alerts yet</p>';
             return;
           }
           list.innerHTML = '';
@@ -263,9 +520,9 @@
         .catch(() => {});
     }
 
-    // ------------------------------------------------------------------
+    // ==================================================================
     // Config
-    // ------------------------------------------------------------------
+    // ==================================================================
     function collectConfig() {
       return {
         conf_threshold: parseFloat($('confSlider').value),
@@ -283,29 +540,28 @@
 
     $('btnApplyConfig').addEventListener('click', async () => {
       const cfg = collectConfig();
-      await fetch('/api/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(cfg),
-      });
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send('config:' + JSON.stringify(cfg));
+      try {
+        await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cfg),
+        });
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send('config:' + JSON.stringify(cfg));
+        }
+        setStatus('Config applied');
+      } catch {
+        setStatus('Config failed', false);
       }
-      setStatus('Config applied');
     });
 
-    // ------------------------------------------------------------------
+    // ==================================================================
     // Stop everything
-    // ------------------------------------------------------------------
+    // ==================================================================
     function stopAll() {
-      if (captureInterval) {
-        clearInterval(captureInterval);
-        captureInterval = null;
-      }
-      if (ws) {
-        ws.close();
-        ws = null;
-      }
+      if (captureInterval) { clearInterval(captureInterval); captureInterval = null; }
+      if (demoPollInterval) { clearInterval(demoPollInterval); demoPollInterval = null; }
+      if (ws) { try { ws.close(); } catch {} ws = null; }
       if (mediaStream) {
         mediaStream.getTracks().forEach(t => t.stop());
         mediaStream = null;
@@ -313,24 +569,34 @@
       const img = $('videoStream');
       img.src = '';
       img.classList.add('hidden');
-      $('localPreview').classList.add('hidden');
-      $('localPreview').srcObject = null;
+
+      const frame = $('uploadFrame');
+      frame.src = 'about:blank';
+      frame.classList.add('hidden');
+
+      const preview = $('localPreview');
+      preview.classList.add('hidden');
+      preview.srcObject = null;
+
       $('placeholder').classList.remove('hidden');
       $('btnStop').classList.add('hidden');
       $('streamLabel').textContent = 'No active stream';
+      $('detCount').textContent = '0 detections';
+      $('fpsCounter').textContent = 'FPS: —';
       currentMode = null;
       setStatus('Idle');
     }
 
     $('btnStop').addEventListener('click', stopAll);
 
-    // ------------------------------------------------------------------
-    // Webcam via WebSocket
-    // ------------------------------------------------------------------
+    // ==================================================================
+    // Webcam via WebSocket  (unchanged logic — works with /ws/detect)
+    // ==================================================================
     async function startWebcam() {
       stopAll();
       currentMode = 'webcam';
       setStatus('Requesting camera…');
+
       try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
@@ -339,6 +605,7 @@
       } catch (err) {
         setStatus('Camera denied', false);
         alert('Camera access denied or unavailable: ' + err.message);
+        currentMode = null;
         return;
       }
 
@@ -349,14 +616,13 @@
       $('btnStop').classList.remove('hidden');
       $('streamLabel').textContent = 'Live Webcam → Server';
 
-      // WebSocket
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/ws/detect`);
+
       ws.onopen = () => {
         setStatus('Webcam connected');
-        // Send initial config
         ws.send('config:' + JSON.stringify(collectConfig()));
-        // Capture & send frames
+
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         captureInterval = setInterval(() => {
@@ -369,14 +635,13 @@
             if (!blob) return;
             const reader = new FileReader();
             reader.onloadend = () => {
-              if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(reader.result);
-              }
+              if (ws && ws.readyState === WebSocket.OPEN) ws.send(reader.result);
             };
             reader.readAsDataURL(blob);
           }, 'image/jpeg', 0.7);
-        }, 120); // ~8 FPS to keep CPU reasonable on Railway
+        }, 120);
       };
+
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -384,19 +649,19 @@
             const img = $('videoStream');
             img.src = msg.image;
             img.classList.remove('hidden');
-            video.classList.add('hidden'); // switch to annotated
+            video.classList.add('hidden');
             $('fpsCounter').textContent = `FPS: ${msg.fps}`;
             $('detCount').textContent = `${msg.detections?.length || 0} detections`;
             if (msg.alerts && msg.alerts.length) {
               showAlert(msg.alerts.join(' • '));
-              // Refresh history occasionally
               updateHistoryFromServer();
             }
           } else if (msg.type === 'error') {
-            console.warn(msg.msg);
+            console.warn('[ws]', msg.msg);
           }
-        } catch (e) {}
+        } catch {}
       };
+
       ws.onclose = () => {
         if (currentMode === 'webcam') setStatus('Disconnected', false);
       };
@@ -405,12 +670,16 @@
 
     $('btnWebcam').addEventListener('click', startWebcam);
 
-    // ------------------------------------------------------------------
-    // Video upload
-    // ------------------------------------------------------------------
+    // ==================================================================
+    // Video upload — FIXED to actually display the MJPEG stream
+    // The endpoint is POST /api/upload and returns multipart/x-mixed-replace.
+    // A <form target="uploadFrame"> renders the stream natively in the iframe.
+    // ==================================================================
     $('videoInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
+      e.target.value = '';
       if (!file) return;
+
       stopAll();
       currentMode = 'upload';
       setStatus('Uploading…');
@@ -418,52 +687,30 @@
       $('btnStop').classList.remove('hidden');
       $('streamLabel').textContent = `Processing: ${file.name}`;
 
-      const form = new FormData();
-      form.append('file', file);
-      form.append('conf_threshold', $('confSlider').value);
+      // Prime the hidden form with the selected file and current threshold
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      $('uploadFormFile').files = dt.files;
+      $('uploadFormConf').value = $('confSlider').value;
 
-      // Use MJPEG stream
-      const img = $('videoStream');
-      img.classList.remove('hidden');
-      // We open the upload endpoint as the image source after posting
-      // Because StreamingResponse is long-lived, we use fetch + blob URL approach is hard;
-      // instead point img to a temporary object URL? Better: create a dedicated stream URL.
-      // For simplicity we POST and then set img.src to a special endpoint that re-uses last upload.
-      // Alternative: use EventSource or just show a message + poll history.
-      // Practical approach for Railway: open the upload as form and set img to the response stream.
-      // Browsers support multipart MJPEG as img src only via GET, so we do a two-step:
-      // 1) upload file, get job id
-      // 2) stream from /api/stream/{job}
-      // To keep code self-contained we use a simple form POST that returns MJPEG and assign via fetch+blob is not great for continuous.
-      // Best UX for this demo: use the same img and set src to a GET that triggers processing of the last uploaded file.
-      // We'll upload first, then point to a stream endpoint.
+      // Show the iframe, submit the form → browser renders the MJPEG response directly
+      const frame = $('uploadFrame');
+      frame.classList.remove('hidden');
+      $('videoStream').classList.add('hidden');
 
-      try {
-        const res = await fetch('/api/upload', { method: 'POST', body: form });
-        if (!res.ok) throw new Error(await res.text());
-        // Response is MJPEG – we cannot easily pipe it into <img> from fetch.
-        // Workaround: create a blob URL is not continuous.
-        // Practical solution used by many dashboards: tell user to use webcam/demo for live,
-        // and for upload we process server-side and show snapshots + history.
-        // Better: open the upload URL in a hidden way or use object URL for the first frame.
-        // For true streaming we change to GET with query after upload.
-        // Quick fix that works: use the response body as a ReadableStream and update canvas – complex.
-        // Simplified production approach: after upload, the server starts processing; we poll /api/status and show last snapshot.
-        setStatus('Video uploaded – processing (see history for alerts)');
-        // Also open a demo-like continuous view is not possible without job id.
-        // We'll add a note and rely on history + self-test.
-        alert('Video received. Processing runs on the server. Watch the Alert History panel for threats. For live annotated view use Webcam or Demo mode.');
+      $('uploadForm').submit();
+
+      setStatus('Streaming uploaded video');
+      // Poll history while the upload stream plays
+      demoPollInterval = setInterval(() => {
+        if (currentMode !== 'upload') { clearInterval(demoPollInterval); return; }
         updateHistoryFromServer();
-      } catch (err) {
-        setStatus('Upload failed', false);
-        console.error(err);
-      }
-      e.target.value = '';
+      }, 4000);
     });
 
-    // ------------------------------------------------------------------
-    // Demo mode (MJPEG)
-    // ------------------------------------------------------------------
+    // ==================================================================
+    // Demo mode  (MJPEG GET — unchanged behaviour)
+    // ==================================================================
     function startDemo() {
       stopAll();
       currentMode = 'demo';
@@ -471,33 +718,29 @@
       $('placeholder').classList.add('hidden');
       $('btnStop').classList.remove('hidden');
       $('streamLabel').textContent = 'Demo / Synthetic Feed';
+
       const img = $('videoStream');
       img.classList.remove('hidden');
       img.src = '/api/demo?' + Date.now();
-      // Poll history while demo runs
-      const histInterval = setInterval(() => {
-        if (currentMode !== 'demo') {
-          clearInterval(histInterval);
-          return;
-        }
+
+      demoPollInterval = setInterval(() => {
+        if (currentMode !== 'demo') { clearInterval(demoPollInterval); return; }
         updateHistoryFromServer();
-        fetch('/api/status').then(r => r.json()).then(s => {
-          $('fpsCounter').textContent = `FPS: —`;
-        }).catch(() => {});
       }, 3000);
     }
 
     $('btnDemo').addEventListener('click', startDemo);
 
-    // ------------------------------------------------------------------
-    // Self-test
-    // ------------------------------------------------------------------
+    // ==================================================================
+    // Self-test (unchanged)
+    // ==================================================================
     $('btnSelfTest').addEventListener('click', async () => {
       setStatus('Running self-test…');
       try {
         const res = await fetch('/api/test', { method: 'POST' });
         const data = await res.json();
         setStatus(data.ok ? 'Self-test OK' : 'Self-test failed', data.ok);
+
         if (data.snapshot) {
           const img = $('videoStream');
           img.src = data.snapshot + '?t=' + Date.now();
@@ -506,51 +749,69 @@
         }
         if (data.alerts && data.alerts.length) showAlert(data.alerts.join(' • '));
         updateHistoryFromServer();
-        alert(`Self-test complete\nModels ready: ${data.models_ready}\nFire model: ${data.has_fire_model}\nWeapon model: ${data.has_weapon_model}\nDetections: ${data.detections_found}`);
-      } catch (e) {
+
+        alert(
+          `Self-test complete\n` +
+          `Models ready: ${data.models_ready}\n` +
+          `Fire model: ${data.has_fire_model}\n` +
+          `Weapon model: ${data.has_weapon_model}\n` +
+          `Detections: ${data.detections_found}`
+        );
+      } catch {
         setStatus('Self-test error', false);
       }
     });
 
-    // ------------------------------------------------------------------
+    // ==================================================================
     // Clear history
-    // ------------------------------------------------------------------
+    // ==================================================================
     $('btnClearHistory').addEventListener('click', async () => {
-      await fetch('/api/history', { method: 'DELETE' });
-      $('historyList').innerHTML = '<p class="text-xs text-slate-600 text-center py-8">No alerts yet</p>';
+      try {
+        await fetch('/api/history', { method: 'DELETE' });
+        $('historyList').innerHTML =
+          '<p class="text-xs text-slate-600 text-center py-8">No alerts yet</p>';
+      } catch {}
     });
 
-    // ------------------------------------------------------------------
+    // ==================================================================
+    // Model status renderer (fixes the bug: /api/status doesn't return
+    // has_fire_model / has_weapon_model — only /api/test does)
+    // ==================================================================
+    function renderModelStatus(s) {
+      const ready = s.models_ready;
+      $('modelStatus').innerHTML = `
+        <li class="${ready ? 'text-emerald-300' : 'text-amber-300'}">Core YOLO: ${ready ? 'OK' : (s.models_loading ? 'loading…' : 'unavailable')}</li>
+        <li class="text-slate-500">Fire/Smoke: ${ready ? 'loaded (HSV fallback if missing)' : 'pending'}</li>
+        <li class="text-slate-500">Weapon: ${ready ? 'loaded (heuristic if missing)' : 'pending'}</li>
+        ${s.models_error ? `<li class="text-red-300 truncate">Error: ${s.models_error}</li>` : ''}
+      `;
+    }
+
+    // ==================================================================
     // Boot
-    // ------------------------------------------------------------------
+    // ==================================================================
     async function boot() {
       try {
         const res = await fetch('/health');
         const h = await res.json();
-        setStatus(h.models_ready ? 'Ready' : 'Models loading…', true);
-        $('modelStatus').innerHTML = `
-          <li class="${h.models_ready ? 'text-emerald-400' : 'text-amber-400'}">Core YOLO: ${h.models_ready ? 'OK' : 'loading'}</li>
-          <li class="${h.has_fire_model ? 'text-emerald-400' : 'text-slate-500'}">Fire/Smoke: ${h.has_fire_model ? 'dedicated' : 'HSV fallback'}</li>
-          <li class="${h.has_weapon_model ? 'text-emerald-400' : 'text-slate-500'}">Weapon: ${h.has_weapon_model ? 'dedicated' : 'heuristic'}</li>
-        `;
+        setStatus(h.models_ready ? 'Ready' : (h.models_loading ? 'Models loading…' : 'Idle'));
+        renderModelStatus(h);
       } catch {
         setStatus('Backend unreachable', false);
       }
+
       updateHistoryFromServer();
+
       setInterval(() => {
         const s = Math.floor((Date.now() - startTs) / 1000);
         $('uptime').textContent = `Up: ${s}s`;
       }, 1000);
-      // Refresh status every 15s
+
       setInterval(async () => {
         try {
           const r = await fetch('/api/status');
           const s = await r.json();
-          $('modelStatus').innerHTML = `
-            <li class="${s.models_ready ? 'text-emerald-400' : 'text-amber-400'}">Core YOLO: ${s.models_ready ? 'OK' : 'loading'}</li>
-            <li class="${s.has_fire_model ? 'text-emerald-400' : 'text-slate-500'}">Fire/Smoke: ${s.has_fire_model ? 'dedicated' : 'HSV fallback'}</li>
-            <li class="${s.has_weapon_model ? 'text-emerald-400' : 'text-slate-500'}">Weapon: ${s.has_weapon_model ? 'dedicated' : 'heuristic'}</li>
-          `;
+          renderModelStatus(s);
         } catch {}
       }, 15000);
     }
