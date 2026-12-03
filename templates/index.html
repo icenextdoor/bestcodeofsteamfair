@@ -3,16 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AI Multi-Threat Surveillance</title>
+  <title>Surveillance</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['-apple-system','BlinkMacSystemFont','"SF Pro Display"','"Segoe UI"','Roboto','Helvetica','Arial','sans-serif'],
+            sans: ['Inter','-apple-system','BlinkMacSystemFont','"SF Pro Display"','"Segoe UI"','Roboto','Helvetica','Arial','sans-serif'],
             mono: ['ui-monospace','SFMono-Regular','Menlo','Monaco','Consolas','monospace'],
+          },
+          colors: {
+            ink:   '#0b0d10',
+            paper: '#f5f4f0',
+            muted: '#6b6f76',
+            hair:  '#e6e4de',
+            accent:'#2f6f4f',
           }
         }
       }
@@ -20,485 +26,368 @@
   </script>
   <style>
     /* ============================================================
-       LIQUID GLASS — Apple-style translucent material
-       Reference: liquidglassdesign.com/ui gallery
-       Rules applied:
-         1. Glass ONLY on floating control layer, never on video.
-         2. Busy background behind glass so blur has something to refract.
-         3. Specular top inset highlight is the signature detail.
-         4. Content (video, history) stays on opaque surfaces.
+       Beamy-inspired minimal aesthetic
+       - near-monochrome paper canvas
+       - single hairline borders, no shadows
+       - one muted green accent
+       - numbered sections (01, 02 …)
+       - quiet typography, generous whitespace
        ============================================================ */
-
-    * { -webkit-font-smoothing: antialiased; }
-
+    * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
     html, body { height: 100%; }
     body {
-      background: #05070c;
-      color: #e8eef7;
-      overflow-x: hidden;
-      position: relative;
+      background: #f5f4f0;
+      color: #0b0d10;
+      font-feature-settings: "ss01","cv11";
+      letter-spacing: -0.01em;
     }
+    ::selection { background: #2f6f4f; color: #fff; }
 
-    /* Busy animated gradient — gives the glass something to refract */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: -20%;
-      z-index: 0;
-      background:
-        radial-gradient(45% 45% at 20% 25%, rgba(56, 120, 220, 0.45) 0%, transparent 60%),
-        radial-gradient(40% 40% at 82% 70%, rgba(140, 60, 200, 0.35) 0%, transparent 60%),
-        radial-gradient(50% 50% at 50% 50%, rgba(20, 90, 160, 0.30) 0%, transparent 70%);
-      background-size: 200% 200%;
-      filter: blur(40px);
-      animation: drift 28s ease-in-out infinite alternate;
-      pointer-events: none;
-    }
-    @keyframes drift {
-      0%   { transform: translate3d(0,0,0)   scale(1);   background-position: 0% 0%; }
-      100% { transform: translate3d(2%,1%,0) scale(1.05); background-position: 100% 100%; }
-    }
+    /* Hairline utility */
+    .hair { border-color: #e6e4de; }
 
-    /* ---------- Core glass utilities ---------- */
-    .lg-glass {
-      background: rgba(255, 255, 255, 0.075);
-      backdrop-filter: blur(22px) saturate(1.7);
-      -webkit-backdrop-filter: blur(22px) saturate(1.7);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 22px;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.28),   /* specular top edge  */
-        inset 0 -1px 0 rgba(255, 255, 255, 0.04),  /* subtle bottom edge */
-        0 10px 40px rgba(0, 0, 0, 0.45);           /* floating shadow    */
-      transition: background 0.35s ease, box-shadow 0.35s ease, transform 0.35s ease;
-    }
-
-    /* Thinner variant for secondary controls */
-    .lg-glass-thin {
-      background: rgba(255, 255, 255, 0.05);
-      backdrop-filter: blur(16px) saturate(1.5);
-      -webkit-backdrop-filter: blur(16px) saturate(1.5);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      border-radius: 16px;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.20),
-        0 6px 24px rgba(0, 0, 0, 0.35);
-    }
-
-    /* Pill button — the signature Liquid Glass interaction surface */
-    .lg-pill {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
+    /* Quiet button */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
       width: 100%;
-      padding: 0.7rem 0.9rem;
+      padding: 0.7rem 1rem;
       border-radius: 999px;
-      font-weight: 500;
       font-size: 0.875rem;
-      color: #e8eef7;
-      background: rgba(255, 255, 255, 0.06);
-      backdrop-filter: blur(14px) saturate(1.5);
-      -webkit-backdrop-filter: blur(14px) saturate(1.5);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.22),
-        0 4px 16px rgba(0, 0, 0, 0.30);
-      transition: background 0.25s ease, transform 0.15s ease, box-shadow 0.25s ease;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+      border: 1px solid #e6e4de;
+      background: #fff;
+      color: #0b0d10;
+      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
       cursor: pointer;
-      user-select: none;
     }
-    .lg-pill:hover  { background: rgba(255, 255, 255, 0.13); }
-    .lg-pill:active { transform: scale(0.975); }
-    .lg-pill--accent {
-      background: rgba(34, 211, 238, 0.16);
-      border-color: rgba(34, 211, 238, 0.35);
-      color: #a5f3fc;
+    .btn:hover { background: #faf9f6; border-color: #d8d6cf; }
+    .btn:active { transform: translateY(0.5px); }
+    .btn--accent {
+      background: #0b0d10; color: #fff; border-color: #0b0d10;
     }
-    .lg-pill--accent:hover { background: rgba(34, 211, 238, 0.26); }
-    .lg-pill--violet {
-      background: rgba(167, 139, 250, 0.15);
-      border-color: rgba(167, 139, 250, 0.32);
-      color: #ddd6fe;
+    .btn--accent:hover { background: #1c1f24; border-color: #1c1f24; }
+    .btn--ghost {
+      background: transparent; border-color: transparent; color: #6b6f76;
     }
-    .lg-pill--violet:hover { background: rgba(167, 139, 250, 0.25); }
-    .lg-pill--danger {
-      background: rgba(248, 113, 113, 0.15);
-      border-color: rgba(248, 113, 113, 0.35);
-      color: #fecaca;
-    }
-    .lg-pill--danger:hover { background: rgba(248, 113, 113, 0.25); }
-    .lg-pill--subtle { font-size: 0.8rem; padding: 0.5rem 0.8rem; color: #94a3b8; }
+    .btn--ghost:hover { color: #0b0d10; background: #efeee9; }
+    .btn--danger { color: #8a2a2a; }
+    .btn--danger:hover { background: #fbeceb; border-color: #f3d4d1; }
 
-    /* ---------- Alert banner: glass with red tint, not solid red ---------- */
-    .lg-alert {
-      background: rgba(220, 38, 38, 0.22);
-      backdrop-filter: blur(22px) saturate(1.6);
-      -webkit-backdrop-filter: blur(22px) saturate(1.6);
-      border-bottom: 1px solid rgba(248, 113, 113, 0.35);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.18),
-        0 8px 32px rgba(220, 38, 38, 0.30);
-      animation: pulse-red 1.3s ease-in-out infinite;
-    }
-    @keyframes pulse-red {
-      0%, 100% { background-color: rgba(220, 38, 38, 0.22); }
-      50%      { background-color: rgba(185, 28, 28, 0.32); }
-    }
-
-    /* ---------- Video surface: NOT glass — opaque, content-first ---------- */
-    .lg-video-shell {
-      background: #000;
+    /* Video shell — the only dark surface on the page */
+    .stage {
+      background: #0b0d10;
       border-radius: 18px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      border: 1px solid #0b0d10;
+      aspect-ratio: 16 / 10;
     }
-    .stream-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      max-height: 68vh;
-      object-fit: contain;
-      background: #000;
+    @media (min-width: 768px) {
+      .stage { aspect-ratio: 16 / 9; }
     }
+    .stage img, .stage video, .stage iframe {
+      display: block; width: 100%; height: 100%; object-fit: contain; background: #0b0d10;
+    }
+    .stage iframe { border: 0; }
 
-    /* ---------- Toggle switch (iOS-like, glass-friendly) ---------- */
-    .lg-toggle {
+    /* Toggle — minimal underline style */
+    .sw {
       position: relative;
-      width: 42px;
-      height: 26px;
+      width: 36px; height: 20px;
       flex-shrink: 0;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.30);
-      transition: background 0.25s ease, border-color 0.25s ease;
+      background: #e6e4de;
+      border: 0;
       cursor: pointer;
-      appearance: none;
-      -webkit-appearance: none;
-    }
-    .lg-toggle::after {
-      content: '';
-      position: absolute;
-      top: 2px; left: 2px;
-      width: 20px; height: 20px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-      transition: transform 0.25s cubic-bezier(.4,1.4,.6,1);
-    }
-    .lg-toggle:checked {
-      background: rgba(34, 211, 238, 0.65);
-      border-color: rgba(34, 211, 238, 0.70);
-    }
-    .lg-toggle:checked::after { transform: translateX(16px); }
-
-    /* ---------- Range slider ---------- */
-    .lg-range {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
-      outline: none;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
-    }
-    .lg-range::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px; height: 18px;
-      border-radius: 50%;
-      background: #fff;
-      border: 1px solid rgba(34, 211, 238, 0.6);
-      box-shadow: 0 2px 8px rgba(34, 211, 238, 0.5);
-      cursor: pointer;
-    }
-    .lg-range::-moz-range-thumb {
-      width: 18px; height: 18px; border-radius: 50%;
-      background: #fff; border: 1px solid rgba(34, 211, 238, 0.6);
-      box-shadow: 0 2px 8px rgba(34, 211, 238, 0.5);
-      cursor: pointer;
-    }
-
-    /* ---------- Scrollbar ---------- */
-    .scrollbar-thin::-webkit-scrollbar { width: 5px; }
-    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
-    .scrollbar-thin::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.15);
-      border-radius: 999px;
-    }
-    .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
-
-    /* History item */
-    .lg-history-item {
-      padding: 0.65rem 0.75rem;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      font-size: 0.75rem;
+      appearance: none; -webkit-appearance: none;
       transition: background 0.2s ease;
     }
-    .lg-history-item:hover { background: rgba(255, 255, 255, 0.08); }
+    .sw::after {
+      content:'';
+      position:absolute; top:2px; left:2px;
+      width:16px; height:16px; border-radius:50%;
+      background:#fff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+      transition: transform 0.2s cubic-bezier(.4,1.2,.6,1);
+    }
+    .sw:checked { background: #2f6f4f; }
+    .sw:checked::after { transform: translateX(16px); }
+
+    /* Range */
+    .rng {
+      -webkit-appearance: none; appearance: none;
+      width:100%; height:2px; border-radius:999px;
+      background:#e6e4de; outline:none;
+    }
+    .rng::-webkit-slider-thumb {
+      -webkit-appearance:none; appearance:none;
+      width:14px; height:14px; border-radius:50%;
+      background:#0b0d10; cursor:pointer;
+      border:2px solid #f5f4f0;
+    }
+    .rng::-moz-range-thumb {
+      width:14px; height:14px; border-radius:50%;
+      background:#0b0d10; cursor:pointer; border:2px solid #f5f4f0;
+    }
+
+    /* History item */
+    .row {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid #e6e4de;
+      font-size: 0.8125rem;
+    }
+    .row:last-child { border-bottom: 0; }
+    .row:hover { background: #faf9f6; }
+
+    .scroll::-webkit-scrollbar { width: 6px; }
+    .scroll::-webkit-scrollbar-track { background: transparent; }
+    .scroll::-webkit-scrollbar-thumb { background: #e6e4de; border-radius:999px; }
+    .scroll::-webkit-scrollbar-thumb:hover { background: #d8d6cf; }
 
     #sirenAudio { display: none; }
 
-    /* Layering */
-    .app-layer { position: relative; z-index: 1; }
+    /* Subtle fade for the alert pill */
+    @keyframes fadeIn { from { opacity:0; transform: translateY(-4px);} to {opacity:1; transform:none;} }
+    .fade-in { animation: fadeIn 0.25s ease-out both; }
 
-    /* Prevent iOS tap highlight */
-    button, label, input { -webkit-tap-highlight-color: transparent; }
+    /* Tabular numbers for metrics */
+    .tnum { font-variant-numeric: tabular-nums; }
   </style>
 </head>
 
 <body class="font-sans antialiased">
-  <!-- ============ ALERT BANNER (glass + red tint) ============ -->
-  <div id="alertBanner" class="hidden fixed top-0 inset-x-0 z-50 lg-alert text-white text-center py-3 px-4 text-sm font-medium tracking-wide">
-    ⚠ THREAT DETECTED — <span id="alertText"></span>
+
+  <!-- ============ ALERT PILL — quiet, top-right, not a banner ============ -->
+  <div id="alertBanner"
+       class="hidden fixed top-4 right-4 z-50 fade-in max-w-sm rounded-2xl border border-[#f3d4d1] bg-[#fbeceb] text-[#8a2a2a] px-4 py-3 text-sm shadow-sm">
+    <div class="flex items-start gap-2">
+      <span class="mt-0.5 inline-block w-1.5 h-1.5 rounded-full bg-[#8a2a2a]"></span>
+      <div class="leading-snug">
+        <span class="font-medium">Threat detected</span>
+        <span class="text-[#a24b4b]"> — <span id="alertText"></span></span>
+      </div>
+    </div>
   </div>
 
-  <div class="app-layer min-h-full flex flex-col">
+  <div class="min-h-full flex flex-col max-w-[1280px] mx-auto px-5 sm:px-8">
 
-    <!-- ============ HEADER (glass bar floating above content) ============ -->
-    <header class="sticky top-0 z-40 px-3 sm:px-5 pt-3 sm:pt-4">
-      <div class="lg-glass px-4 sm:px-5 py-3 flex items-center justify-between gap-3 max-w-[1800px] mx-auto">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0 shadow-inner">
-            <svg class="w-5 h-5 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-            </svg>
-          </div>
-          <div class="min-w-0">
-            <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white leading-tight truncate">AI Surveillance</h1>
-            <p class="text-[11px] text-slate-400 leading-tight truncate">Multi-Threat Real-Time Detection</p>
-          </div>
+    <!-- ============ HEADER ============ -->
+    <header class="py-6 flex items-center justify-between hair border-b">
+      <div class="flex items-center gap-2.5">
+        <div class="w-6 h-6 rounded-md bg-ink flex items-center justify-center">
+          <span class="w-2 h-2 rounded-full bg-paper"></span>
         </div>
+        <span class="text-[15px] font-medium tracking-tight">Surveillance</span>
+      </div>
 
-        <div class="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm flex-shrink-0">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="statusDot"></span>
-            <span id="statusText" class="text-slate-300 hidden sm:inline">Initializing…</span>
-          </div>
-          <div class="font-mono text-cyan-300 tabular-nums" id="fpsCounter">FPS: —</div>
-          <div class="font-mono text-slate-500 tabular-nums hidden md:inline" id="uptime">Up: 0s</div>
+      <div class="flex items-center gap-4 sm:gap-6 text-[13px] text-muted">
+        <div class="flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" id="statusDot"></span>
+          <span id="statusText" class="hidden sm:inline">Initializing</span>
         </div>
+        <span class="font-mono tnum text-ink" id="fpsCounter">— fps</span>
+        <span class="font-mono tnum hidden md:inline" id="uptime">0s</span>
       </div>
     </header>
 
+    <!-- ============ HERO / TITLE ROW ============ -->
+    <section class="py-10 sm:py-14">
+      <p class="text-[12px] uppercase tracking-[0.14em] text-muted mb-4">Real-time detection</p>
+      <h1 class="text-[28px] sm:text-[40px] leading-[1.05] tracking-[-0.03em] font-semibold max-w-2xl">
+        See what matters.<br class="hidden sm:block" />
+        <span class="text-muted">Ignore the rest.</span>
+      </h1>
+    </section>
+
     <!-- ============ MAIN GRID ============ -->
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 p-3 sm:p-5 max-w-[1800px] mx-auto w-full">
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-x-10 gap-y-8 pb-16">
 
-      <!-- ---------- LEFT: floating control column ---------- -->
-      <aside class="lg:col-span-3 space-y-3 sm:space-y-4 order-2 lg:order-1">
+      <!-- ---------- LEFT: source + settings ---------- -->
+      <aside class="lg:col-span-3 order-2 lg:order-1 space-y-8">
 
-        <!-- Input Source (glass card) -->
-        <section class="lg-glass p-4">
-          <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.12em] mb-3">Input Source</h2>
+        <!-- 01 — Source -->
+        <section>
+          <div class="flex items-baseline gap-3 mb-4">
+            <span class="text-[11px] font-mono text-muted tnum">01</span>
+            <h2 class="text-[13px] font-medium">Source</h2>
+          </div>
           <div class="space-y-2">
-            <button id="btnWebcam" class="lg-pill lg-pill--accent">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button id="btnWebcam" class="btn btn--accent">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                   d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
               </svg>
-              Live Webcam
+              Webcam
             </button>
 
-            <label class="lg-pill">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <label class="btn">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                   d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
               </svg>
-              Upload Video
+              Upload video
               <input type="file" id="videoInput" accept="video/mp4,video/avi,video/quicktime,video/webm" class="hidden" />
             </label>
 
-            <button id="btnDemo" class="lg-pill lg-pill--violet">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                  d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                  d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-              </svg>
-              Demo / Test Mode
-            </button>
-
-            <button id="btnSelfTest" class="lg-pill lg-pill--subtle">Run Self-Test</button>
-            <button id="btnStop" class="lg-pill lg-pill--danger hidden">Stop Stream</button>
+            <button id="btnDemo" class="btn">Demo</button>
+            <button id="btnSelfTest" class="btn btn--ghost">Run self-test</button>
+            <button id="btnStop" class="btn btn--ghost btn--danger hidden">Stop</button>
           </div>
         </section>
 
-        <!-- Detectors (glass card) -->
-        <section class="lg-glass p-4">
-          <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.12em] mb-3">Detectors</h2>
-          <div class="space-y-1">
-            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
-              <span class="text-sm text-slate-200">Person / Intrusion</span>
-              <input type="checkbox" id="togPerson" checked class="lg-toggle" />
+        <!-- 02 — Detectors -->
+        <section>
+          <div class="flex items-baseline gap-3 mb-4">
+            <span class="text-[11px] font-mono text-muted tnum">02</span>
+            <h2 class="text-[13px] font-medium">Detectors</h2>
+          </div>
+          <div class="divide-y divide-[#e6e4de]">
+            <label class="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
+              <span class="text-[13px]">Person</span>
+              <input type="checkbox" id="togPerson" checked class="sw" />
             </label>
-            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
-              <span class="text-sm text-slate-200">Fire &amp; Smoke</span>
-              <input type="checkbox" id="togFire" checked class="lg-toggle" />
+            <label class="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
+              <span class="text-[13px]">Fire &amp; smoke</span>
+              <input type="checkbox" id="togFire" checked class="sw" />
             </label>
-            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
-              <span class="text-sm text-slate-200">Weapon (Gun / Knife)</span>
-              <input type="checkbox" id="togWeapon" checked class="lg-toggle" />
+            <label class="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
+              <span class="text-[13px]">Weapon</span>
+              <input type="checkbox" id="togWeapon" checked class="sw" />
             </label>
-            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
-              <span class="text-sm text-slate-200">Fall / Anomaly</span>
-              <input type="checkbox" id="togFall" checked class="lg-toggle" />
+            <label class="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
+              <span class="text-[13px]">Fall</span>
+              <input type="checkbox" id="togFall" checked class="sw" />
             </label>
-            <label class="flex items-center justify-between gap-3 py-1.5 cursor-pointer">
-              <span class="text-sm text-slate-200">Unattended Bag</span>
-              <input type="checkbox" id="togBag" checked class="lg-toggle" />
+            <label class="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
+              <span class="text-[13px]">Unattended bag</span>
+              <input type="checkbox" id="togBag" checked class="sw" />
             </label>
           </div>
 
-          <div class="mt-4 pt-4 border-t border-white/[0.07]">
-            <label class="text-xs text-slate-400 flex justify-between mb-2">
-              <span>Confidence Threshold</span>
-              <span id="confVal" class="font-mono text-cyan-300">0.45</span>
-            </label>
-            <input type="range" id="confSlider" min="0.15" max="0.85" step="0.05" value="0.45" class="lg-range" />
+          <div class="mt-4 pt-4 border-t hair">
+            <div class="flex justify-between items-baseline mb-3 text-[12px]">
+              <span class="text-muted">Confidence</span>
+              <span id="confVal" class="font-mono tnum text-ink">0.45</span>
+            </div>
+            <input type="range" id="confSlider" min="0.15" max="0.85" step="0.05" value="0.45" class="rng" />
           </div>
 
-          <button id="btnApplyConfig" class="lg-pill lg-pill--subtle mt-3">Apply Settings</button>
+          <button id="btnApplyConfig" class="btn btn--ghost mt-4 text-[12px]">Apply settings</button>
         </section>
 
-        <!-- Model status (thin glass) -->
-        <section class="lg-glass-thin p-4">
-          <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.12em] mb-2">Models</h2>
-          <ul class="text-[11px] space-y-1.5 font-mono" id="modelStatus">
-            <li class="text-slate-500">Loading…</li>
+        <!-- 03 — Models (quiet, mono) -->
+        <section>
+          <div class="flex items-baseline gap-3 mb-3">
+            <span class="text-[11px] font-mono text-muted tnum">03</span>
+            <h2 class="text-[13px] font-medium">Models</h2>
+          </div>
+          <ul class="text-[11px] font-mono space-y-1.5 text-muted" id="modelStatus">
+            <li>Loading…</li>
           </ul>
         </section>
       </aside>
 
-      <!-- ---------- CENTER: video (opaque content surface) ---------- -->
-      <section class="lg:col-span-6 flex flex-col order-1 lg:order-2">
-        <div class="lg-glass p-3 flex flex-col flex-1 min-h-[360px] sm:min-h-[440px]">
+      <!-- ---------- CENTER: the stage ---------- -->
+      <section class="lg:col-span-6 order-1 lg:order-2">
+        <div class="flex items-center justify-between mb-3 text-[12px]">
+          <span class="text-muted" id="streamLabel">No active stream</span>
+          <span class="text-muted font-mono tnum" id="detCount">0 detections</span>
+        </div>
 
-          <!-- Floating label bar inside the glass card -->
-          <div class="flex items-center justify-between px-1 pb-2.5">
-            <span class="text-xs sm:text-sm font-medium text-slate-200 truncate" id="streamLabel">No active stream</span>
-            <span class="text-[11px] font-mono text-slate-500 tabular-nums flex-shrink-0 ml-2" id="detCount">0 detections</span>
-          </div>
+        <div class="stage relative">
+          <img id="videoStream" class="hidden" alt="Annotated stream" />
+          <iframe id="uploadFrame" class="hidden"></iframe>
+          <video id="localPreview" class="hidden" autoplay muted playsinline></video>
 
-          <!-- Opaque video shell: NOT glass -->
-          <div class="lg-video-shell relative flex-1 flex items-center justify-center min-h-[280px]">
-            <!-- Annotated stream from server -->
-            <img id="videoStream" class="stream-canvas hidden" alt="Annotated stream" />
-
-            <!-- Hidden iframe used for POST-triggered MJPEG upload stream -->
-            <iframe id="uploadFrame" class="stream-canvas hidden" style="border:0;"></iframe>
-
-            <!-- Local webcam preview (before server responds) -->
-            <video id="localPreview" class="stream-canvas hidden" autoplay muted playsinline></video>
-
-            <!-- Empty state -->
-            <div id="placeholder" class="text-center text-slate-500 p-8">
-              <svg class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-4 opacity-30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"
-                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-              </svg>
-              <p class="text-sm">Select an input source to begin</p>
-              <p class="text-xs mt-1 text-slate-600">Webcam • Upload • Demo</p>
-            </div>
+          <div id="placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-white/40">
+            <svg class="w-10 h-10 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3"
+                d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            <p class="text-[13px]">Choose a source</p>
           </div>
         </div>
+
+        <p class="text-[11px] text-muted mt-3 leading-relaxed">
+          Annotated stream is processed server-side. Alerts are captured to history with a snapshot.
+        </p>
       </section>
 
       <!-- ---------- RIGHT: history ---------- -->
-      <aside class="lg:col-span-3 flex flex-col order-3">
-        <section class="lg-glass p-4 flex-1 flex flex-col min-h-[360px]">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.12em]">Alert History</h2>
-            <button id="btnClearHistory"
-              class="text-[11px] text-slate-500 hover:text-red-300 transition-colors px-2 py-1 rounded-md hover:bg-white/5">
-              Clear
-            </button>
-          </div>
-          <div id="historyList" class="flex-1 overflow-y-auto scrollbar-thin space-y-2 pr-1 min-h-[200px]">
-            <p class="text-xs text-slate-600 text-center py-8">No alerts yet</p>
-          </div>
-        </section>
+      <aside class="lg:col-span-3 order-3">
+        <div class="flex items-baseline gap-3 mb-4">
+          <span class="text-[11px] font-mono text-muted tnum">04</span>
+          <h2 class="text-[13px] font-medium flex-1">History</h2>
+          <button id="btnClearHistory"
+            class="text-[11px] text-muted hover:text-ink transition-colors">Clear</button>
+        </div>
+
+        <div id="historyList" class="scroll overflow-y-auto max-h-[520px] -mr-2 pr-2">
+          <p class="text-[12px] text-muted py-6">No alerts yet</p>
+        </div>
       </aside>
     </main>
 
-    <footer class="text-center text-[11px] text-slate-600 py-4">
-      AI Multi-Threat Surveillance • FastAPI + YOLOv8
+    <footer class="py-8 border-t hair flex items-center justify-between text-[11px] text-muted">
+      <span>FastAPI · YOLOv8</span>
+      <span class="font-mono">v1.0</span>
     </footer>
   </div>
 
-  <!-- Hidden form used to POST the video file and stream MJPEG into the iframe -->
+  <!-- Hidden form for POST-triggered MJPEG upload stream -->
   <form id="uploadForm" method="POST" action="/api/upload" target="uploadFrame" enctype="multipart/form-data" class="hidden">
     <input type="file" name="file" id="uploadFormFile" />
     <input type="hidden" name="conf_threshold" id="uploadFormConf" value="0.45" />
   </form>
 
-  <!-- Hidden siren audio -->
   <audio id="sirenAudio" loop>
-    <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2teleRwhSJrT5a1zHB1Fl9DksXUdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0h" type="audio/wav" />
+    <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2teleRwhSJrT5a1zHB1Fl9DksXUdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0hRpjQ5K91HSFGmNDkr3UdIUaY0OSvdR0h" type="audio/wav" />
   </audio>
 
   <script>
     // ==================================================================
-    // State  (every ID preserved from the original UI)
+    // State — every ID preserved
     // ==================================================================
-    let ws = null;
-    let mediaStream = null;
-    let captureInterval = null;
-    let demoPollInterval = null;
-    let currentMode = null; // 'webcam' | 'upload' | 'demo'
-    let alertTimeout = null;
-    let startTs = Date.now();
-
+    let ws = null, mediaStream = null, captureInterval = null, demoPollInterval = null;
+    let currentMode = null, alertTimeout = null, startTs = Date.now();
     const $ = (id) => document.getElementById(id);
 
-    // ==================================================================
-    // UI helpers
-    // ==================================================================
+    // ---------- UI helpers ----------
     function setStatus(text, ok = true) {
       $('statusText').textContent = text;
       $('statusDot').className =
-        `w-2 h-2 rounded-full ${ok ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'}`;
+        `w-1.5 h-1.5 rounded-full ${ok ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`;
     }
 
     function showAlert(msg) {
-      const banner = $('alertBanner');
       $('alertText').textContent = msg;
-      banner.classList.remove('hidden');
+      $('alertBanner').classList.remove('hidden');
       const audio = $('sirenAudio');
-      audio.currentTime = 0;
-      audio.play().catch(() => {});
+      audio.currentTime = 0; audio.play().catch(() => {});
       clearTimeout(alertTimeout);
       alertTimeout = setTimeout(() => {
-        banner.classList.add('hidden');
+        $('alertBanner').classList.add('hidden');
         audio.pause();
       }, 5000);
     }
 
     function addHistoryEntry(entry) {
       const list = $('historyList');
-      if (list.querySelector('.text-slate-600')) list.innerHTML = '';
+      if (list.querySelector('p')) list.innerHTML = '';
 
       const el = document.createElement('div');
-      el.className = 'lg-history-item';
+      el.className = 'row';
 
       const m = (entry.message || '').toLowerCase();
-      const isCritical = m.includes('weapon') || m.includes('fire') || m.includes('fall');
-      const colorClass = isCritical ? 'text-red-300' : 'text-amber-300';
+      const critical = m.includes('weapon') || m.includes('fire') || m.includes('fall');
 
       el.innerHTML = `
-        <div class="flex justify-between items-start gap-2">
-          <span class="${colorClass} font-medium leading-snug">${entry.message}</span>
-          <span class="text-slate-500 whitespace-nowrap tabular-nums">${new Date(entry.timestamp).toLocaleTimeString()}</span>
+        <div class="flex justify-between items-baseline gap-2">
+          <span class="font-medium ${critical ? 'text-[#8a2a2a]' : 'text-ink'} leading-snug">${entry.message}</span>
+          <span class="text-muted tnum whitespace-nowrap text-[11px]">${new Date(entry.timestamp).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span>
         </div>
-        <div class="text-slate-500 mt-1">${entry.source} • FPS ${entry.fps || '—'}</div>
-        ${entry.snapshot ? `<a href="${entry.snapshot}" target="_blank" class="text-cyan-400 hover:text-cyan-300 hover:underline mt-1 inline-block">View snapshot</a>` : ''}
+        <div class="text-muted mt-1 text-[11px]">${entry.source} · ${entry.fps || '—'} fps</div>
+        ${entry.snapshot ? `<a href="${entry.snapshot}" target="_blank" class="text-accent hover:underline mt-1 inline-block text-[11px]">Snapshot →</a>` : ''}
       `;
       list.prepend(el);
       while (list.children.length > 40) list.removeChild(list.lastChild);
@@ -510,33 +399,26 @@
         .then(items => {
           const list = $('historyList');
           if (!items.length) {
-            list.innerHTML =
-              '<p class="text-xs text-slate-600 text-center py-8">No alerts yet</p>';
+            list.innerHTML = '<p class="text-[12px] text-muted py-6">No alerts yet</p>';
             return;
           }
           list.innerHTML = '';
           items.reverse().forEach(addHistoryEntry);
-        })
-        .catch(() => {});
+        }).catch(() => {});
     }
 
-    // ==================================================================
-    // Config
-    // ==================================================================
+    // ---------- Config ----------
     function collectConfig() {
       return {
         conf_threshold: parseFloat($('confSlider').value),
-        enable_person: $('togPerson').checked,
-        enable_fire: $('togFire').checked,
-        enable_weapon: $('togWeapon').checked,
-        enable_fall: $('togFall').checked,
-        enable_bag: $('togBag').checked,
+        enable_person:  $('togPerson').checked,
+        enable_fire:    $('togFire').checked,
+        enable_weapon:  $('togWeapon').checked,
+        enable_fall:    $('togFall').checked,
+        enable_bag:     $('togBag').checked,
       };
     }
-
-    $('confSlider').addEventListener('input', (e) => {
-      $('confVal').textContent = e.target.value;
-    });
+    $('confSlider').addEventListener('input', e => { $('confVal').textContent = e.target.value; });
 
     $('btnApplyConfig').addEventListener('click', async () => {
       const cfg = collectConfig();
@@ -546,56 +428,37 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(cfg),
         });
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send('config:' + JSON.stringify(cfg));
-        }
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send('config:' + JSON.stringify(cfg));
         setStatus('Config applied');
-      } catch {
-        setStatus('Config failed', false);
-      }
+      } catch { setStatus('Config failed', false); }
     });
 
-    // ==================================================================
-    // Stop everything
-    // ==================================================================
+    // ---------- Stop ----------
     function stopAll() {
       if (captureInterval) { clearInterval(captureInterval); captureInterval = null; }
       if (demoPollInterval) { clearInterval(demoPollInterval); demoPollInterval = null; }
       if (ws) { try { ws.close(); } catch {} ws = null; }
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(t => t.stop());
-        mediaStream = null;
-      }
-      const img = $('videoStream');
-      img.src = '';
-      img.classList.add('hidden');
+      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
 
-      const frame = $('uploadFrame');
-      frame.src = 'about:blank';
-      frame.classList.add('hidden');
-
-      const preview = $('localPreview');
-      preview.classList.add('hidden');
-      preview.srcObject = null;
+      const img = $('videoStream'); img.src = ''; img.classList.add('hidden');
+      const frame = $('uploadFrame'); frame.src = 'about:blank'; frame.classList.add('hidden');
+      const preview = $('localPreview'); preview.classList.add('hidden'); preview.srcObject = null;
 
       $('placeholder').classList.remove('hidden');
       $('btnStop').classList.add('hidden');
       $('streamLabel').textContent = 'No active stream';
       $('detCount').textContent = '0 detections';
-      $('fpsCounter').textContent = 'FPS: —';
+      $('fpsCounter').textContent = '— fps';
       currentMode = null;
       setStatus('Idle');
     }
-
     $('btnStop').addEventListener('click', stopAll);
 
-    // ==================================================================
-    // Webcam via WebSocket  (unchanged logic — works with /ws/detect)
-    // ==================================================================
+    // ---------- Webcam (WebSocket) ----------
     async function startWebcam() {
       stopAll();
       currentMode = 'webcam';
-      setStatus('Requesting camera…');
+      setStatus('Requesting camera');
 
       try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -604,9 +467,8 @@
         });
       } catch (err) {
         setStatus('Camera denied', false);
-        alert('Camera access denied or unavailable: ' + err.message);
-        currentMode = null;
-        return;
+        alert('Camera access denied: ' + err.message);
+        currentMode = null; return;
       }
 
       const video = $('localPreview');
@@ -614,35 +476,31 @@
       video.classList.remove('hidden');
       $('placeholder').classList.add('hidden');
       $('btnStop').classList.remove('hidden');
-      $('streamLabel').textContent = 'Live Webcam → Server';
+      $('streamLabel').textContent = 'Webcam · live';
 
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/ws/detect`);
 
       ws.onopen = () => {
-        setStatus('Webcam connected');
+        setStatus('Connected');
         ws.send('config:' + JSON.stringify(collectConfig()));
-
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         captureInterval = setInterval(() => {
-          if (!ws || ws.readyState !== WebSocket.OPEN) return;
-          if (video.readyState < 2) return;
+          if (!ws || ws.readyState !== WebSocket.OPEN || video.readyState < 2) return;
           canvas.width = video.videoWidth || 640;
           canvas.height = video.videoHeight || 480;
           ctx.drawImage(video, 0, 0);
-          canvas.toBlob((blob) => {
+          canvas.toBlob(blob => {
             if (!blob) return;
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              if (ws && ws.readyState === WebSocket.OPEN) ws.send(reader.result);
-            };
-            reader.readAsDataURL(blob);
+            const r = new FileReader();
+            r.onloadend = () => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(r.result); };
+            r.readAsDataURL(blob);
           }, 'image/jpeg', 0.7);
         }, 120);
       };
 
-      ws.onmessage = (ev) => {
+      ws.onmessage = ev => {
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'frame') {
@@ -650,74 +508,57 @@
             img.src = msg.image;
             img.classList.remove('hidden');
             video.classList.add('hidden');
-            $('fpsCounter').textContent = `FPS: ${msg.fps}`;
+            $('fpsCounter').textContent = `${msg.fps} fps`;
             $('detCount').textContent = `${msg.detections?.length || 0} detections`;
-            if (msg.alerts && msg.alerts.length) {
-              showAlert(msg.alerts.join(' • '));
-              updateHistoryFromServer();
-            }
+            if (msg.alerts?.length) { showAlert(msg.alerts.join(' · ')); updateHistoryFromServer(); }
           } else if (msg.type === 'error') {
             console.warn('[ws]', msg.msg);
           }
         } catch {}
       };
-
-      ws.onclose = () => {
-        if (currentMode === 'webcam') setStatus('Disconnected', false);
-      };
-      ws.onerror = () => setStatus('WebSocket error', false);
+      ws.onclose = () => { if (currentMode === 'webcam') setStatus('Disconnected', false); };
+      ws.onerror = () => setStatus('WS error', false);
     }
-
     $('btnWebcam').addEventListener('click', startWebcam);
 
-    // ==================================================================
-    // Video upload — FIXED to actually display the MJPEG stream
-    // The endpoint is POST /api/upload and returns multipart/x-mixed-replace.
-    // A <form target="uploadFrame"> renders the stream natively in the iframe.
-    // ==================================================================
-    $('videoInput').addEventListener('change', async (e) => {
+    // ---------- Upload (POST → MJPEG in iframe) ----------
+    $('videoInput').addEventListener('change', e => {
       const file = e.target.files[0];
       e.target.value = '';
       if (!file) return;
 
       stopAll();
       currentMode = 'upload';
-      setStatus('Uploading…');
+      setStatus('Uploading');
       $('placeholder').classList.add('hidden');
       $('btnStop').classList.remove('hidden');
-      $('streamLabel').textContent = `Processing: ${file.name}`;
+      $('streamLabel').textContent = file.name;
 
-      // Prime the hidden form with the selected file and current threshold
       const dt = new DataTransfer();
       dt.items.add(file);
       $('uploadFormFile').files = dt.files;
       $('uploadFormConf').value = $('confSlider').value;
 
-      // Show the iframe, submit the form → browser renders the MJPEG response directly
       const frame = $('uploadFrame');
       frame.classList.remove('hidden');
       $('videoStream').classList.add('hidden');
-
       $('uploadForm').submit();
 
-      setStatus('Streaming uploaded video');
-      // Poll history while the upload stream plays
+      setStatus('Streaming');
       demoPollInterval = setInterval(() => {
         if (currentMode !== 'upload') { clearInterval(demoPollInterval); return; }
         updateHistoryFromServer();
       }, 4000);
     });
 
-    // ==================================================================
-    // Demo mode  (MJPEG GET — unchanged behaviour)
-    // ==================================================================
+    // ---------- Demo ----------
     function startDemo() {
       stopAll();
       currentMode = 'demo';
-      setStatus('Demo mode');
+      setStatus('Demo');
       $('placeholder').classList.add('hidden');
       $('btnStop').classList.remove('hidden');
-      $('streamLabel').textContent = 'Demo / Synthetic Feed';
+      $('streamLabel').textContent = 'Demo feed';
 
       const img = $('videoStream');
       img.classList.remove('hidden');
@@ -728,28 +569,23 @@
         updateHistoryFromServer();
       }, 3000);
     }
-
     $('btnDemo').addEventListener('click', startDemo);
 
-    // ==================================================================
-    // Self-test (unchanged)
-    // ==================================================================
+    // ---------- Self-test ----------
     $('btnSelfTest').addEventListener('click', async () => {
-      setStatus('Running self-test…');
+      setStatus('Running self-test');
       try {
         const res = await fetch('/api/test', { method: 'POST' });
         const data = await res.json();
         setStatus(data.ok ? 'Self-test OK' : 'Self-test failed', data.ok);
-
         if (data.snapshot) {
           const img = $('videoStream');
           img.src = data.snapshot + '?t=' + Date.now();
           img.classList.remove('hidden');
           $('placeholder').classList.add('hidden');
         }
-        if (data.alerts && data.alerts.length) showAlert(data.alerts.join(' • '));
+        if (data.alerts?.length) showAlert(data.alerts.join(' · '));
         updateHistoryFromServer();
-
         alert(
           `Self-test complete\n` +
           `Models ready: ${data.models_ready}\n` +
@@ -757,65 +593,22 @@
           `Weapon model: ${data.has_weapon_model}\n` +
           `Detections: ${data.detections_found}`
         );
-      } catch {
-        setStatus('Self-test error', false);
-      }
+      } catch { setStatus('Self-test error', false); }
     });
 
-    // ==================================================================
-    // Clear history
-    // ==================================================================
+    // ---------- Clear history ----------
     $('btnClearHistory').addEventListener('click', async () => {
       try {
         await fetch('/api/history', { method: 'DELETE' });
-        $('historyList').innerHTML =
-          '<p class="text-xs text-slate-600 text-center py-8">No alerts yet</p>';
+        $('historyList').innerHTML = '<p class="text-[12px] text-muted py-6">No alerts yet</p>';
       } catch {}
     });
 
-    // ==================================================================
-    // Model status renderer (fixes the bug: /api/status doesn't return
-    // has_fire_model / has_weapon_model — only /api/test does)
-    // ==================================================================
+    // ---------- Model status renderer (fixes the api_status key bug) ----------
     function renderModelStatus(s) {
       const ready = s.models_ready;
       $('modelStatus').innerHTML = `
-        <li class="${ready ? 'text-emerald-300' : 'text-amber-300'}">Core YOLO: ${ready ? 'OK' : (s.models_loading ? 'loading…' : 'unavailable')}</li>
-        <li class="text-slate-500">Fire/Smoke: ${ready ? 'loaded (HSV fallback if missing)' : 'pending'}</li>
-        <li class="text-slate-500">Weapon: ${ready ? 'loaded (heuristic if missing)' : 'pending'}</li>
-        ${s.models_error ? `<li class="text-red-300 truncate">Error: ${s.models_error}</li>` : ''}
-      `;
-    }
-
-    // ==================================================================
-    // Boot
-    // ==================================================================
-    async function boot() {
-      try {
-        const res = await fetch('/health');
-        const h = await res.json();
-        setStatus(h.models_ready ? 'Ready' : (h.models_loading ? 'Models loading…' : 'Idle'));
-        renderModelStatus(h);
-      } catch {
-        setStatus('Backend unreachable', false);
-      }
-
-      updateHistoryFromServer();
-
-      setInterval(() => {
-        const s = Math.floor((Date.now() - startTs) / 1000);
-        $('uptime').textContent = `Up: ${s}s`;
-      }, 1000);
-
-      setInterval(async () => {
-        try {
-          const r = await fetch('/api/status');
-          const s = await r.json();
-          renderModelStatus(s);
-        } catch {}
-      }, 15000);
-    }
-    boot();
-  </script>
-</body>
-</html>
+        <li class="${ready ? 'text-accent' : 'text-muted'}">core · ${ready ? 'ok' : (s.models_loading ? 'loading' : 'off')}</li>
+        <li>fire · ${ready ? 'ready / fallback' : '—'}</li>
+        <li>weapon · ${ready ? 'ready / fallback' : '—'}</li>
+        ${s.models_error ? `<li class="text-[#8a
