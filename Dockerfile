@@ -23,9 +23,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 COPY . .
-RUN mkdir -p models uploads snapshots demo static templates app && \
-    chmod +x start.sh
+RUN mkdir -p models uploads snapshots demo static templates app
 
 EXPOSE 8080
 
-CMD ["./start.sh"]
+CMD ["python", "entrypoint.py"]
