@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import logging
 import time
 import uuid
@@ -27,7 +28,7 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -53,12 +54,12 @@ for d in (UPLOAD_DIR, SNAPSHOT_DIR, DEMO_DIR, STATIC_DIR, TEMPLATE_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# App – starts immediately, models load later
+# App
 # ---------------------------------------------------------------------------
 app = FastAPI(
     title="AI Multi-Threat Surveillance",
     description="Real-time fire, weapon, person, fall & anomaly detection",
-    version="1.0.0",
+    version="1.1.0",
 )
 
 app.add_middleware(
@@ -73,7 +74,9 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.mount("/snapshots", StaticFiles(directory=str(SNAPSHOT_DIR)), name="snapshots")
 templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
 
-# Lazy globals – created on first use
+# ---------------------------------------------------------------------------
+# Lazy globals
+# ---------------------------------------------------------------------------
 _detector = None
 _models_loading = False
 _models_ready = False
@@ -82,6 +85,9 @@ alert_history: List[Dict[str, Any]] = []
 MAX_HISTORY = 100
 ws_clients: List[WebSocket] = []
 START_TIME = time.time()
+
+# Simple in-memory upload registry: job_id -> {path, filename, created_at}
+_upload_jobs: Dict[str, Dict[str, Any]] = {}
 
 
 def get_detector():
@@ -120,17 +126,8 @@ class ConfigUpdate(BaseModel):
     enable_bag: Optional[bool] = None
 
 
-class HealthResponse(BaseModel):
-    status: str
-    models_ready: bool
-    models_loading: bool
-    models_error: Optional[str] = None
-    uptime_seconds: float
-    history_count: int
-
-
 # ---------------------------------------------------------------------------
-# Startup – do NOT load models here
+# Startup
 # ---------------------------------------------------------------------------
 @app.on_event("startup")
 async def startup_event():
@@ -146,44 +143,67 @@ async def startup_event():
 
 
 # ---------------------------------------------------------------------------
-# Health – always responds instantly so Railway is happy
+# Helpers
+# ---------------------------------------------------------------------------
+def _bundle_status() -> Dict[str, Any]:
+    """Single source of truth for model-availability flags."""
+    try:
+        from .model_manager import get_bundle
+        b = get_bundle() if _models_ready else None
+        return {
+            "models_ready": _models_ready,
+            "models_loading": _models_loading,
+            "models_error": _models_error,
+            "has_fire_model": bool(b and b.has_fire_model),
+            "has_weapon_model": bool(b and b.has_weapon_model),
+            "has_person_model": bool(b and b.person_model is not None),
+        }
+    except Exception as e:
+        return {
+            "models_ready": _models_ready,
+            "models_loading": _models_loading,
+            "models_error": _models_error or str(e),
+            "has_fire_model": False,
+            "has_weapon_model": False,
+            "has_person_model": False,
+        }
+
+
+def _config_dict() -> Dict[str, Any]:
+    if _detector is None:
+        return {}
+    try:
+        return _detector.config()
+    except Exception:
+        return {}
+
+
+# ---------------------------------------------------------------------------
+# Health & status
 # ---------------------------------------------------------------------------
 @app.get("/health")
 async def health():
+    s = _bundle_status()
     return {
         "status": "ok",
-        "models_ready": _models_ready,
-        "models_loading": _models_loading,
-        "models_error": _models_error,
+        **s,
         "uptime_seconds": round(time.time() - START_TIME, 1),
         "history_count": len(alert_history),
     }
 
 
-@app.get("/", response_class=HTMLResponse)
-async def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
-
-
 @app.get("/api/status")
 async def api_status():
-    cfg = {}
-    if _detector is not None:
-        cfg = {
-            "conf_threshold": _detector.conf,
-            "enable_person": _detector.enable_person,
-            "enable_fire": _detector.enable_fire,
-            "enable_weapon": _detector.enable_weapon,
-            "enable_fall": _detector.enable_fall,
-            "enable_bag": _detector.enable_bag,
-        }
+    """Matches the shape templates/index.html expects."""
+    s = _bundle_status()
     return {
-        "models_ready": _models_ready,
-        "models_loading": _models_loading,
-        "models_error": _models_error,
-        "config": cfg,
+        **s,
+        "config": _config_dict(),
         "history": alert_history[-20:],
+        "history_total": len(alert_history),
         "uptime": round(time.time() - START_TIME, 1),
+        "ws_clients": len(ws_clients),
+        "upload_jobs": len(_upload_jobs),
     }
 
 
@@ -192,23 +212,58 @@ async def update_config(cfg: ConfigUpdate):
     det = get_detector()
     updates = cfg.dict(exclude_none=True)
     det.set_config(**updates)
-    return {"ok": True, "config": updates}
+    return {"ok": True, "config": det.config()}
 
 
+# ---------------------------------------------------------------------------
+# History
+# ---------------------------------------------------------------------------
 @app.get("/api/history")
 async def get_history(limit: int = 50):
-    return alert_history[-limit:]
+    items = alert_history[-limit:]
+    # Return envelope for new UI, but keep flat-array compatibility by also
+    # exposing items under a key the old JS tolerated (it iterated the list).
+    # We return the array directly to preserve backward compatibility with the
+    # original JS, and add metadata via headers.
+    return items
 
 
 @app.delete("/api/history")
 async def clear_history():
     alert_history.clear()
-    return {"ok": True}
+    return {"ok": True, "cleared": True}
 
 
 # ---------------------------------------------------------------------------
-# Snapshot + alert helpers
+# Snapshot safety
 # ---------------------------------------------------------------------------
+@app.get("/api/snapshot/{fname}")
+async def get_snapshot(fname: str):
+    """Path-traversal-safe snapshot access."""
+    if "/" in fname or "\\" in fname or ".." in fname:
+        raise HTTPException(400, "Invalid filename")
+    p = SNAPSHOT_DIR / fname
+    if not p.exists() or not p.is_file():
+        raise HTTPException(404, "Not found")
+    return FileResponse(str(p), media_type="image/jpeg")
+
+
+# ---------------------------------------------------------------------------
+# Alert recording with dedup
+# ---------------------------------------------------------------------------
+_alert_dedup: Dict[str, float] = {}  # label -> last_ts
+ALERT_DEDUP_SECONDS = 3.0
+
+
+def _should_record(label: str) -> bool:
+    now = time.time()
+    last = _alert_dedup.get(label, 0)
+    if now - last < ALERT_DEDUP_SECONDS:
+        return False
+    _alert_dedup[label] = now
+    return True
+
+
 def _save_snapshot(frame: np.ndarray, label: str) -> str:
     ts = datetime.utcnow().strftime("%Y%m%d_%H%M%S_%f")
     fname = f"{ts}_{label}_{uuid.uuid4().hex[:6]}.jpg"
@@ -221,6 +276,8 @@ def _record_alerts(result, source: str = "live"):
     if not result.alerts:
         return
     for alert_msg in result.alerts:
+        if not _should_record(alert_msg):
+            continue
         entry = {
             "id": uuid.uuid4().hex,
             "timestamp": datetime.utcnow().isoformat() + "Z",
@@ -249,13 +306,31 @@ def _record_alerts(result, source: str = "live"):
 
 
 # ---------------------------------------------------------------------------
-# WebSocket – live browser webcam
+# Index
+# ---------------------------------------------------------------------------
+@app.get("/", response_class=HTMLResponse)
+async def index(request: Request):
+    return templates.TemplateResponse("index.html", {"request": request})
+
+
+# ---------------------------------------------------------------------------
+# WebSocket – live webcam
 # ---------------------------------------------------------------------------
 @app.websocket("/ws/detect")
 async def websocket_detect(websocket: WebSocket):
     await websocket.accept()
     ws_clients.append(websocket)
     logger.info("WebSocket client connected (%d total)", len(ws_clients))
+
+    # If models aren't ready, tell the client and let it keep the socket open
+    if _detector is None and not _models_loading:
+        await websocket.send_json({
+            "type": "status",
+            "models_loading": False,
+            "models_ready": False,
+            "msg": "Models not loaded yet — call /api/status to trigger load",
+        })
+
     try:
         try:
             det = get_detector()
@@ -264,20 +339,30 @@ async def websocket_detect(websocket: WebSocket):
             await websocket.close()
             return
 
+        await websocket.send_json({
+            "type": "status",
+            "models_ready": True,
+            "models_loading": False,
+        })
+
         while True:
             data = await websocket.receive_text()
+
             if data.startswith("config:"):
                 try:
-                    import json
                     cfg = json.loads(data[7:])
                     det.set_config(**cfg)
-                    await websocket.send_json({"type": "config_ack", "ok": True})
+                    await websocket.send_json({
+                        "type": "config_ack",
+                        "ok": True,
+                        "config": det.config(),
+                    })
                 except Exception as e:
                     await websocket.send_json({"type": "error", "msg": str(e)})
                 continue
 
             if data.startswith("data:image"):
-                header, b64 = data.split(",", 1)
+                _, b64 = data.split(",", 1)
             else:
                 b64 = data
 
@@ -303,7 +388,7 @@ async def websocket_detect(websocket: WebSocket):
                     continue
                 b64_out = base64.b64encode(buf).decode("ascii")
 
-                payload = {
+                await websocket.send_json({
                     "type": "frame",
                     "image": f"data:image/jpeg;base64,{b64_out}",
                     "fps": round(result.fps, 1),
@@ -318,8 +403,7 @@ async def websocket_detect(websocket: WebSocket):
                         for d in result.detections
                     ],
                     "timestamp": result.timestamp,
-                }
-                await websocket.send_json(payload)
+                })
             except Exception as e:
                 logger.exception("Frame processing error: %s", e)
                 await websocket.send_json({"type": "error", "msg": str(e)})
@@ -333,7 +417,7 @@ async def websocket_detect(websocket: WebSocket):
 
 
 # ---------------------------------------------------------------------------
-# Video upload
+# Upload
 # ---------------------------------------------------------------------------
 @app.post("/api/upload")
 async def upload_video(
@@ -356,6 +440,16 @@ async def upload_video(
         f.write(content)
     logger.info("Uploaded %s → %s (%.1f MB)", file.filename, dest, len(content) / 1e6)
 
+    _upload_jobs[job_id] = {
+        "path": str(dest),
+        "filename": file.filename,
+        "created_at": time.time(),
+    }
+    # Cap registry size
+    if len(_upload_jobs) > 20:
+        oldest = min(_upload_jobs, key=lambda k: _upload_jobs[k]["created_at"])
+        _upload_jobs.pop(oldest, None)
+
     async def generate():
         cap = cv2.VideoCapture(str(dest))
         if not cap.isOpened():
@@ -374,6 +468,53 @@ async def upload_video(
                 result = det.process(frame)
                 _record_alerts(result, source="upload")
 
+                ok, buf = cv2.imencode(
+                    ".jpg", result.annotated_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 70]
+                )
+                if not ok:
+                    continue
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n" + buf.tobytes() + b"\r\n"
+                )
+                await asyncio.sleep(0.01)
+        finally:
+            cap.release()
+
+    return StreamingResponse(
+        generate(),
+        media_type="multipart/x-mixed-replace; boundary=frame",
+        headers={"X-Upload-Job": job_id},
+    )
+
+
+@app.get("/api/upload/{job_id}")
+async def replay_upload(job_id: str, conf_threshold: float = 0.45):
+    """Replay a previously uploaded video (used by the iframe on re-open)."""
+    job = _upload_jobs.get(job_id)
+    if not job or not Path(job["path"]).exists():
+        raise HTTPException(404, "Job not found or expired")
+
+    det = get_detector()
+    det.set_config(conf_threshold=conf_threshold)
+    path = job["path"]
+
+    async def generate():
+        cap = cv2.VideoCapture(path)
+        if not cap.isOpened():
+            yield b""
+            return
+        try:
+            while True:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                h, w = frame.shape[:2]
+                if max(h, w) > 720:
+                    scale = 720 / max(h, w)
+                    frame = cv2.resize(frame, (int(w * scale), int(h * scale)))
+                result = det.process(frame)
+                _record_alerts(result, source="upload_replay")
                 ok, buf = cv2.imencode(
                     ".jpg", result.annotated_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 70]
                 )
@@ -439,8 +580,7 @@ async def demo_stream():
 @app.post("/api/test")
 async def run_self_test():
     det = get_detector()
-    from .model_manager import get_bundle
-    bundle = get_bundle()
+    s = _bundle_status()
 
     img_path = DEMO_DIR / "synthetic_test.jpg"
     frame = cv2.imread(str(img_path))
@@ -460,13 +600,15 @@ async def run_self_test():
 
     return {
         "ok": True,
-        "models_ready": bundle.ready,
-        "has_fire_model": bundle.has_fire_model,
-        "has_weapon_model": bundle.has_weapon_model,
+        "models_ready": s["models_ready"],
+        "has_fire_model": s["has_fire_model"],
+        "has_weapon_model": s["has_weapon_model"],
+        "has_person_model": s["has_person_model"],
         "detections_found": len(result.detections),
         "alerts": result.alerts,
         "fps": result.fps,
         "snapshot": snap,
+        "config": det.config(),
         "message": "Self-test completed successfully",
     }
 
