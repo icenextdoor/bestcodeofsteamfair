@@ -1,6 +1,5 @@
 """
 AI Multi-Threat Real-Time Surveillance – FastAPI backend.
-Supports browser webcam (WebSocket), video upload, and demo mode.
 Models are loaded LAZILY so the server binds to the port immediately.
 """
 
@@ -19,13 +18,7 @@ from typing import Any, Dict, List, Optional
 import cv2
 import numpy as np
 from fastapi import (
-    FastAPI,
-    File,
-    Form,
-    HTTPException,
-    UploadFile,
-    WebSocket,
-    WebSocketDisconnect,
+    FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
@@ -85,8 +78,6 @@ alert_history: List[Dict[str, Any]] = []
 MAX_HISTORY = 100
 ws_clients: List[WebSocket] = []
 START_TIME = time.time()
-
-# Simple in-memory upload registry: job_id -> {path, filename, created_at}
 _upload_jobs: Dict[str, Dict[str, Any]] = {}
 
 
@@ -147,26 +138,26 @@ async def startup_event():
 # ---------------------------------------------------------------------------
 def _bundle_status() -> Dict[str, Any]:
     """Single source of truth for model-availability flags."""
-    try:
-        from .model_manager import get_bundle
-        b = get_bundle() if _models_ready else None
-        return {
-            "models_ready": _models_ready,
-            "models_loading": _models_loading,
-            "models_error": _models_error,
-            "has_fire_model": bool(b and b.has_fire_model),
-            "has_weapon_model": bool(b and b.has_weapon_model),
-            "has_person_model": bool(b and b.person_model is not None),
-        }
-    except Exception as e:
-        return {
-            "models_ready": _models_ready,
-            "models_loading": _models_loading,
-            "models_error": _models_error or str(e),
-            "has_fire_model": False,
-            "has_weapon_model": False,
-            "has_person_model": False,
-        }
+    if _models_ready:
+        try:
+            from .model_manager import get_bundle
+            b = get_bundle()
+            return {
+                "models_ready": True,
+                "models_loading": _models_loading,
+                "models_error": _models_error,
+                **b.status(),
+            }
+        except Exception:
+            pass
+    return {
+        "models_ready": _models_ready,
+        "models_loading": _models_loading,
+        "models_error": _models_error,
+        "has_fire_model": False,
+        "has_weapon_model": False,
+        "has_person_model": False,
+    }
 
 
 def _config_dict() -> Dict[str, Any]:
@@ -194,7 +185,6 @@ async def health():
 
 @app.get("/api/status")
 async def api_status():
-    """Matches the shape templates/index.html expects."""
     s = _bundle_status()
     return {
         **s,
@@ -220,12 +210,7 @@ async def update_config(cfg: ConfigUpdate):
 # ---------------------------------------------------------------------------
 @app.get("/api/history")
 async def get_history(limit: int = 50):
-    items = alert_history[-limit:]
-    # Return envelope for new UI, but keep flat-array compatibility by also
-    # exposing items under a key the old JS tolerated (it iterated the list).
-    # We return the array directly to preserve backward compatibility with the
-    # original JS, and add metadata via headers.
-    return items
+    return alert_history[-limit:]
 
 
 @app.delete("/api/history")
@@ -239,7 +224,6 @@ async def clear_history():
 # ---------------------------------------------------------------------------
 @app.get("/api/snapshot/{fname}")
 async def get_snapshot(fname: str):
-    """Path-traversal-safe snapshot access."""
     if "/" in fname or "\\" in fname or ".." in fname:
         raise HTTPException(400, "Invalid filename")
     p = SNAPSHOT_DIR / fname
@@ -251,7 +235,7 @@ async def get_snapshot(fname: str):
 # ---------------------------------------------------------------------------
 # Alert recording with dedup
 # ---------------------------------------------------------------------------
-_alert_dedup: Dict[str, float] = {}  # label -> last_ts
+_alert_dedup: Dict[str, float] = {}
 ALERT_DEDUP_SECONDS = 3.0
 
 
@@ -322,7 +306,6 @@ async def websocket_detect(websocket: WebSocket):
     ws_clients.append(websocket)
     logger.info("WebSocket client connected (%d total)", len(ws_clients))
 
-    # If models aren't ready, tell the client and let it keep the socket open
     if _detector is None and not _models_loading:
         await websocket.send_json({
             "type": "status",
@@ -445,7 +428,6 @@ async def upload_video(
         "filename": file.filename,
         "created_at": time.time(),
     }
-    # Cap registry size
     if len(_upload_jobs) > 20:
         oldest = min(_upload_jobs, key=lambda k: _upload_jobs[k]["created_at"])
         _upload_jobs.pop(oldest, None)
@@ -490,7 +472,6 @@ async def upload_video(
 
 @app.get("/api/upload/{job_id}")
 async def replay_upload(job_id: str, conf_threshold: float = 0.45):
-    """Replay a previously uploaded video (used by the iframe on re-open)."""
     job = _upload_jobs.get(job_id)
     if not job or not Path(job["path"]).exists():
         raise HTTPException(404, "Job not found or expired")
